@@ -2,12 +2,17 @@
 import { computed } from 'vue'
 import { meta } from '../core/workspace'
 import { evaluate } from '../domain/analysis'
-import { scenarios } from '../domain/controls'
+import { scenarios, scenarioBoard } from '../domain/controls'
+import { availableBoards } from '../domain/boards'
 import { useWorkspace } from '../store'
+import LayoutPanel from '../components/LayoutPanel.vue'
 import PlotPanel from '../components/PlotPanel.vue'
 
 const app = useWorkspace()
-const current = computed(() => app.state.runs[0]?.result ?? evaluate(app.state.items, scenarios[0].values))
+const latest = computed(() => app.state.runs[0])
+const board = computed(() => scenarioBoard(scenarios[0], app.state.boards))
+const current = computed(() => latest.value?.result ?? evaluate(app.state.items, scenarios[0].values, board.value))
+const free = computed(() => availableBoards(app.state))
 </script>
 
 <template>
@@ -22,9 +27,11 @@ const current = computed(() => app.state.runs[0]?.result ?? evaluate(app.state.i
     </section>
     <div class="overview-grid">
       <section class="panel"><h2>今日工作</h2><p>{{ meta.scenario }}</p><ol class="inline-list"><li v-for="step in meta.playbook.slice(0, 3)" :key="step">{{ step }}</li></ol></section>
-      <section class="panel"><h2>工作区进度</h2><p>{{ app.state.items.length }} 条{{ meta.unit }} · {{ app.state.runs.length }} 份演算 · {{ app.state.handoffs.length }} 份已签发交接凭证</p>
+      <section class="panel"><h2>工作区进度</h2><p>{{ app.state.items.length }} 条{{ meta.unit }} · {{ app.state.runs.length }} 份试排 · {{ app.state.handoffs.filter(row => row.status === 'issued').length }} 份已签发交接凭证</p>
+        <p>{{ free.length }} 块余板待用 · {{ app.state.handoffs.filter(row => row.status === 'superseded').length }} 份拒签留档</p>
         <RouterLink class="app-link" to="/handoff">查看{{ meta.modules[3] }}</RouterLink>
       </section>
     </div>
+    <section v-if="current.nesting" class="panel overview-board"><LayoutPanel :nesting="current.nesting" /></section>
   </main>
 </template>
